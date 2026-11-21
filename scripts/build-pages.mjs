@@ -10,6 +10,7 @@ import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { ABOUT, ABOUT_UPDATED } from "./about-text.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = "https://first-visit-korea-guide.vercel.app";
@@ -18,6 +19,7 @@ const read = f => readFile(join(ROOT, f), "utf8").then(s => s.replace(/^﻿/, ""
 // 화면과 같은 글자 사전·메모 순서 규칙을 그대로 쓴다 (규칙을 두 번 쓰지 않으려고)
 const { UI, LANGS } = vm.runInNewContext(`${await read("ui-text.js")}\n;({ UI, LANGS })`);
 const { rankMemos, placeFacts, factHTML } = vm.runInNewContext(`${await read("memo-rank.js")}\n;({ rankMemos, placeFacts, factHTML })`);
+const { sourceUrl, sourceKind, sourceWhen, sourcesHTML } = vm.runInNewContext(`${await read("source-links.js")}\n;({ sourceUrl, sourceKind, sourceWhen, sourcesHTML })`);
 const LANG_IDS = LANGS.map(l => l.id);
 const HTML_LANG = { en: "en", zh: "zh-CN", ja: "ja", ko: "ko" };
 const OG_LOCALE = { en: "en_US", zh: "zh_CN", ja: "ja_JP", ko: "ko_KR" };
@@ -94,6 +96,7 @@ function page({ lang, id, title, description, fill, extraHead = "", place = fals
   html = html.replaceAll('<details class="langs" data-langs></details>',
     `<details class="langs" data-langs><summary aria-label="Language: ${esc(cur.label)}">${esc(cur.label)}</summary><nav aria-label="Language">${
       LANGS.map(l => `<a href="/${l.id}/${id ? id + "/" : ""}" hreflang="${l.id}"${l.id === lang ? ' aria-current="true"' : ""}>${esc(l.label)}</a>`).join("")}</nav></details>`);
+  html = html.replaceAll('href="/en/about/" data-about', `href="/${lang}/about/" data-about`);
   // 장소 페이지의 "← 다른 장소" 링크도 처음부터 보이게 (그 언어 첫 화면으로)
   if (place) html = html.replace('<a class="back" id="back" href="./" hidden', `<a class="back" id="back" href="/${lang}/"`);
   // 화면 글자(data-i18n)를 그 언어로 미리 바꿔 둔다 (검색엔진이 영어 버튼 글자를 읽지 않게)
@@ -118,9 +121,16 @@ function page({ lang, id, title, description, fill, extraHead = "", place = fals
 
 const memoText = (m, t) => ({ title: t?.memos?.[m.id]?.title ?? m.title, body: t?.memos?.[m.id]?.body ?? m.body });
 // 화면(app.js memoHTML)과 같은 모양: 큰 번호 + 펼친 본문 (2026-11-15 아코디언 제거)
-const memoLi = (m, t, num) => {
+// 메모 출처 한 줄도 미리 넣는다 (2026-11-22): 공식 누리집이면 링크 — 검색엔진·AI 가 "어디서 확인했는지"를 읽을 수 있게
+const memoSrc = (m, lang) => {
+  if (!m.source) return "";
+  const text = esc(lang === "ko" ? tr(lang, "source", m.source) : tr(lang, "sourceKind", UI[lang].srcKinds?.[sourceKind(m.source)] ?? "", sourceWhen(m.source)));
+  const link = sourceUrl(m.source);
+  return link ? `<a class="src" href="${esc(link)}" target="_blank" rel="noopener">${text}</a>` : `<span class="src">${text}</span>`;
+};
+const memoLi = (m, t, num, lang) => {
   const { title, body } = memoText(m, t);
-  return `<li class="note${m.warn ? " warn" : ""}${m.pin ? " pin" : ""}"><span class="idx" aria-hidden="true">${String(num).padStart(2, "0")}</span><div class="n-body"><h3>${esc(title)}</h3><p>${esc(body)}</p></div></li>`;
+  return `<li class="note${m.warn ? " warn" : ""}${m.pin ? " pin" : ""}"><span class="idx" aria-hidden="true">${String(num).padStart(2, "0")}</span><div class="n-body"><h3>${esc(title)}</h3><p>${esc(body)}</p>${memoSrc(m, lang)}</div></li>`;
 };
 // 한국어 웹폰트(프리텐다드)는 한국어 페이지에만 (app.js 의 KO_FONT 와 같은 주소)
 const KO_FONT = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css";
@@ -173,11 +183,12 @@ for (const lang of LANG_IDS) {
       '<h1 id="p-name"></h1>|<h1 id="p-name">$</h1>': esc(name),
       '<dl class="facts" id="p-facts"></dl>|<dl class="facts" id="p-facts">$</dl>': facts,
       '<h2 id="brief-title"></h2>|<h2 id="brief-title">$</h2>': esc(tr(lang, "briefTitle", top.length)),
-      '<ol class="brief-list" id="notes-top" aria-live="polite"></ol>|<ol class="brief-list" id="notes-top" aria-live="polite">$</ol>': top.map((m, i) => memoLi(m, t, i + 1)).join(""),
-      '<ul class="notes" id="notes-more"></ul>|<ul class="notes" id="notes-more">$</ul>': more.map((m, i) => memoLi(m, t, top.length + i + 1)).join(""),
+      '<ol class="brief-list" id="notes-top" aria-live="polite"></ol>|<ol class="brief-list" id="notes-top" aria-live="polite">$</ol>': top.map((m, i) => memoLi(m, t, i + 1, lang)).join(""),
+      '<ul class="notes" id="notes-more"></ul>|<ul class="notes" id="notes-more">$</ul>': more.map((m, i) => memoLi(m, t, top.length + i + 1, lang)).join(""),
       '<footer id="footer"></footer>|<footer id="footer">$</footer>': [
-        place.sources?.length ? `<span>${esc(tr(lang, "fSources", place.sources.join(", ")))}</span>` : "",
-        place.updated ? `<span>${esc(tr(lang, "fUpdated", place.updated))}</span>` : ""
+        place.sources?.length ? `<span>${sourcesHTML(place.sources, x => tr(lang, "fSources", x), esc)}</span>` : "",
+        place.updated ? `<span>${esc(tr(lang, "fUpdated", place.updated))}</span>` : "",
+        `<span><a href="/${lang}/about/">${esc(tr(lang, "aboutLink"))}</a></span>`
       ].join("")
     };
     // 외국어 페이지: 택시용 한국어 이름·주소도 미리 넣는다 (한국어 이름으로 검색하는 사람도 찾게)
@@ -257,6 +268,46 @@ for (const lang of LANG_IDS) {
     await writeFile(join(ROOT, lang, id, "index.html"), page({ lang, id, title, description, fill, extraHead, place: true }));
     out.push({ lang, id, updated: place.updated });
   }
+}
+
+// 소개(About) 페이지: /en/about/ 등. 글은 about-text.mjs. 개인정보 안내(privacy.html)와 같은 단순한 글 화면(.legal)
+for (const lang of LANG_IDS) {
+  const A = ABOUT[lang];
+  const title = `${A.title} · ${tr(lang, "appName")}`;
+  const body = A.sections.map(([h, parts]) => `<h2>${esc(h)}</h2>\n${parts.map(p => Array.isArray(p)
+    ? `<ul>${p.map(li => `<li>${esc(li)}</li>`).join("")}</ul>`
+    : `<p>${p}</p>`).join("\n")}`).join("\n");   // <p> 안의 글은 개인정보 안내 링크(<a>)가 있어 그대로 넣는다 (about-text.mjs 는 직접 쓴 글)
+  const html = `<!doctype html>
+<html lang="${HTML_LANG[lang]}">
+<head>
+<meta charset="utf-8">
+<base href="/">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+${head({ lang, id: "about", title, description: A.lead.replace("{n}", places.length) })}${jsonld({
+    "@context": "https://schema.org", "@type": "AboutPage", url: url(lang, "about"), name: title,
+    inLanguage: HTML_LANG[lang], dateModified: ABOUT_UPDATED,
+    isPartOf: { "@type": "WebSite", "@id": `${SITE}/#website`, name: tr(lang, "appName"), url: `${SITE}/` }
+  })}<link rel="preload" href="/fonts/newsreader-500.woff2" as="font" type="font/woff2" crossorigin>
+${lang === "ko" ? `<link rel="stylesheet" href="${KO_FONT}">\n` : ""}<link rel="stylesheet" href="tailwind.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap legal">
+  <p><a href="/${lang}/">${esc(A.back)}</a></p>
+  <h1>${esc(A.title)}</h1>
+  <p class="sub">${esc(A.updated(ABOUT_UPDATED))}</p>
+  <p>${esc(A.lead.replace("{n}", places.length))}</p>
+${body}
+</main>
+</body>
+</html>
+`;
+  await mkdir(join(ROOT, lang, "about"), { recursive: true });
+  await writeFile(join(ROOT, lang, "about", "index.html"), html);
+  out.push({ lang, id: "about", updated: ABOUT_UPDATED });
 }
 
 // 사이트맵: 같은 장소의 언어별 페이지를 서로 짝지어 알려준다

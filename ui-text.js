@@ -12,6 +12,7 @@ const LANGS = [
 
 const UI = {
   ko: {
+    aboutLink: "이 안내서 소개",
     mlChips: n => [`${n}곳`, "영어 메모", "대중교통·도보 길찾기"],
     factAddr: "주소", factHours: "운영 시간", factFee: "요금", factClosed: "휴무",
     factClosedNone: "매주 쉬는 요일 없음", factClosedVaries: "정해지지 않음 · 가기 전 확인",
@@ -116,6 +117,7 @@ const UI = {
   },
 
   en: {
+    aboutLink: "About this guide",
     mlChips: n => [`${n} spots`, "English tips", "Transit & walking directions"],
     factAddr: "Address", factHours: "Hours", factFee: "Admission", factClosed: "Closed",
     factClosedNone: "No weekly closing day", factClosedVaries: "Varies — check before you go",
@@ -236,6 +238,7 @@ const UI = {
   },
 
   zh: {
+    aboutLink: "关于本指南",
     mlChips: n => [`${n}个地点`, "英文提示", "公交·步行路线"],
     factAddr: "地址", factHours: "时间", factFee: "门票", factClosed: "休息日",
     factClosedNone: "无每周固定休息日", factClosedVaries: "不固定 · 出发前确认",
@@ -354,6 +357,7 @@ const UI = {
   },
 
   ja: {
+    aboutLink: "このガイドについて",
     mlChips: n => [`${n}か所`, "英語メモ", "電車・バス・徒歩ルート"],
     factAddr: "住所", factHours: "営業時間", factFee: "料金", factClosed: "定休日",
     factClosedNone: "毎週の定休日なし", factClosedVaries: "不定休 · 事前に確認",

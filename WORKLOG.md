@@ -1,5 +1,11 @@
 # WORKLOG
 
+## 2026-11-22 · SEO 4번: 소개 페이지 + 출처 공식 누리집 링크
+- 한 일: /en·ko·zh·ja/about/ 소개 페이지(운영자: 이름·연락처 없이 "한국에 사는 한 사람의 독립 프로젝트" — 사용자 결정). 출처 기관 46곳의 공식 누리집을 직접 열어 확인해 링크 표(`source-links.js`)를 만들고, 메모 출처 줄·맨 아래 출처 목록에 링크. 메모 출처 300개 중 261개 연결.
+- 결과물: `scripts/about-text.mjs`, `source-links.js`, `scripts/build-pages.mjs`, `app.js`, `index.html`, `ui-text.js`(aboutLink), `style.css`, README.
+- 안 된 방법과 이유: 남산골한옥마을·명동대성당·서대문형무소역사관·노량진수산시장·수문장 교대의식은 응답 없음/되돌림/403 으로 확인 못 해 링크 안 검(브라우저로 열기도 허용 안 됨). 출처 기관 이름 번역은 공식 영문 이름을 잘못 옮길 위험이 있어 하지 않음.
+- 다음 할 일: 올린 뒤 실제 사이트 확인. 확인 못 한 5곳은 사용자가 주소를 알려 주면 추가. 남은 SEO 5~7번.
+
 ## 2026-11-22 · SEO 1~3번 고침 (정보표 · 화면 밀림 · 숨은 글자)
 - 한 일: 장소 페이지 240개에 JSON-LD(WebPage·TouristAttraction·BreadcrumbList), 첫 화면에 WebSite. 머리 부분(사진·지역·소개·언어 메뉴·뒤로 링크)을 HTML에 미리 넣고 날씨·판정 자리 잡기. 장소 페이지에서 첫 화면 덩어리 제거, 결제창·오류 글자는 HTML에서 비움.
 - 결과물: `scripts/build-pages.mjs`, `index.html`, `app.js`(loadVerdict 끝에 자리 풀기), `style.css`(data-pending), README 개발 기록.

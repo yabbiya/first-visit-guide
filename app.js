@@ -59,6 +59,7 @@ function applyStaticText() {
     el.textContent = i === undefined ? t(key) : t(key)[Number(i)];
   });
   document.querySelectorAll("[data-i18n-html]").forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+  document.querySelectorAll("a[data-about]").forEach(a => { a.href = `${pageUrl(lang)}about/`; });
   document.querySelectorAll("[data-i18n-ph]").forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
   document.querySelectorAll("[data-i18n-aria]").forEach(el => el.setAttribute("aria-label", t(el.dataset.i18nAria)));
   // 언어 고르기: 지금 언어만 보이는 작은 버튼(EN ▾), 누르면 목록이 펼쳐진다.
@@ -370,17 +371,15 @@ const pad2 = n => String(n).padStart(2, "0");
 // 한국어 글자가 그대로 나와 외국인은 읽을 수 없었다. 출처 문구는 199종류라 하나씩 번역하면 기관 이름을 잘못 옮기기 쉬워서,
 // "어떤 종류의 출처인지"만 그 언어로 보여 주고 날짜(연·월)를 붙인다. 한국어 원문 전체는 맨 아래 출처 목록에 그대로 있다.
 // 여러 출처가 섞이면 가장 믿을 만한 것을 고른다: 공식 누리집 > 관광공사 > 서울시 소식 > 언론 > 방문 후기·안내 글
-function sourceKind(src) {
-  if (/누리집|공식|발표|궁능유적본부|VISIT SEOUL|관광안내소/.test(src)) return "official";
-  if (/한국관광공사|대한민국 구석구석/.test(src)) return "kto";
-  if (/내 손안에 서울|서울시/.test(src)) return "city";
-  if (/언론|보도|신문|기사/.test(src)) return "news";
-  return "visitor";
-}
+// (출처 종류 sourceKind·날짜 sourceWhen·공식 누리집 링크 sourceUrl 은 source-links.js 에 있다 — 빌드도 같이 쓴다)
 function sourceLabel(src) {
-  const date = [...src.matchAll(/(20\d\d)(?:[-년.]\s?(\d{1,2}))?/g)].pop();
-  const when = date ? (date[2] ? `${date[1]}-${date[2].padStart(2, "0")}` : date[1]) : "";
-  return t("sourceKind", T.srcKinds?.[sourceKind(src)] ?? "", when);
+  return t("sourceKind", T.srcKinds?.[sourceKind(src)] ?? "", sourceWhen(src));
+}
+// 메모 아래 출처 한 줄: 공식 누리집 주소를 아는 기관이면 링크로 (2026-11-22, 출처를 직접 확인할 수 있게)
+function srcHTML(src) {
+  const text = esc(foreign ? sourceLabel(src) : t("source", src));
+  const url = sourceUrl(src);
+  return url ? `<a class="src" href="${esc(url)}" target="_blank" rel="noopener">${text}</a>` : `<span class="src">${text}</span>`;
 }
 function memoHTML(m, num) {
   const { title, body } = memoText(m);
@@ -408,7 +407,7 @@ function memoHTML(m, num) {
       ${affForMemo(m)}
       ${photos ? `<div class="thumbs">${photos}</div>` : ""}
       ${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}
-      ${m.source ? `<span class="src">${esc(foreign ? sourceLabel(m.source) : t("source", m.source))}</span>` : ""}
+      ${m.source ? srcHTML(m.source) : ""}
     </div>
   </li>`;
 }
@@ -514,7 +513,7 @@ function renderPlaceHeader() {
     $("p-cats").hidden = !cats.length;
   }
   const folded = [
-    place.sources?.length ? `<span>${esc(t("fSources", place.sources.join(", ")))}</span>` : "",
+    place.sources?.length ? `<span>${sourcesHTML(place.sources, x => t("fSources", x), esc)}</span>` : "",
     `<span>${esc(t("fTrust"))}</span>`
   ].join("");
   $("footer").innerHTML = [
@@ -522,6 +521,7 @@ function renderPlaceHeader() {
     place.updated ? `<span>${esc(t("fUpdated", place.updated))}</span>` : "",
     `<span class="f-aff">${esc(affText().disclosure ?? "")}</span>`,
     `<span id="f-license" hidden></span>`,
+    `<span><a href="${pageUrl(lang)}about/">${esc(t("aboutLink"))}</a></span>`,
     `<details class="foot-more"><summary>${esc(t("footMore"))}</summary>${folded}</details>`
   ].join("");
 }
