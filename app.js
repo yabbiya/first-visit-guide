@@ -179,8 +179,14 @@ async function loadVerdict() {
   const today = kstToday();
   // 쉬는 날은 붐빔·날씨를 기다리지 않고 바로 보여준다
   if ((place.closedWeekdays ?? []).includes(weekdayOf(today))) renderVerdict(verdict(place, today, null, null));
-  const [days, weather] = await Promise.all([loadCrowd(), loadWeather()]);
-  renderVerdict(verdict(place, today, days, weather));
+  try {
+    const [days, weather] = await Promise.all([loadCrowd(), loadWeather()]);
+    renderVerdict(verdict(place, today, days, weather));
+  } finally {
+    // 이름 아래 "날씨 · 판정" 줄은 불러오는 동안에도 자리를 잡아 두었다가(화면 밀림 방지) 여기서 풀어 준다
+    $("p-live").removeAttribute("data-pending");
+    document.querySelector(".verdict-row").removeAttribute("data-pending");
+  }
 }
 
 // ---------- 날씨 (서버 코드 /api/weather 가 기상청에 대신 물어봄) ----------

@@ -138,7 +138,7 @@
         <!-- 사진 없는 장소의 포스터 머리에서만: 분류 이름을 분류 색으로 -->
         <p class="p-cats" id="p-cats" hidden></p>
         <!-- 오늘 한 줄: 날씨 · 오늘의 판정 (아래 날씨·판정 칸과 같은 값을 옮겨 적는다) -->
-        <p class="p-live" id="p-live" aria-hidden="true"><span id="pl-wx"></span><span id="pl-verdict"></span></p>
+        <p class="p-live" id="p-live" aria-hidden="true" data-pending><span id="pl-wx"></span><span id="pl-verdict"></span></p>
         <p class="p-intro" id="p-intro"></p>
       </div>
       <!-- 대표 사진이 있으면 직각 사진 + 아래 출처, 없으면 분류 색의 타이포 포스터 (빈칸·엉뚱한 사진을 넣지 않는다) -->
@@ -162,7 +162,7 @@
         </button>
       </div>
       <!-- 오늘의 판정: 쉬는 날·붐빔·비를 신호등 한 줄로 (규칙은 verdict.js). 예약 표시는 신호등 색과 별개 -->
-      <div class="verdict-row">
+      <div class="verdict-row" data-pending>
         <p class="verdict" id="verdict" aria-live="polite" hidden>
           <span class="v-icon" id="v-icon" aria-hidden="true"></span>
           <b id="v-main"></b>
@@ -226,7 +226,7 @@
       <h2 id="now-title" data-i18n="nowTitle">Right now</h2>
       <p class="live">
         <small data-i18n="nowBusy">Is it busy now?</small>
-        <b id="r-main">0 reports</b>
+        <b id="r-main"></b><!-- 제보 수는 app.js 가 채운다 (미리 "0 reports" 를 써 두면 검색엔진이 본문으로 읽었다) -->
         <em id="r-sub" data-i18n="reportsSub">Visitor reports from the last 3 hours</em>
       </p>
       <form id="r-form" autocomplete="off" aria-label="One-line visitor reports" data-i18n-aria="reportsTitle">

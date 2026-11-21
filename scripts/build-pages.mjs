@@ -58,25 +58,53 @@ ${alternates}
 `;
 }
 
+// 화면 코드가 필요할 때만 채우는 글자 (결제창·지도팩 창·코치마크·오류 안내).
+// 2026-11-22 SEO 점검: 이 글자를 HTML 에 미리 넣었더니 검색엔진·AI 가 장소 페이지 본문에서
+// "Unlock everything — $5", "Couldn't load this place" 를 함께 읽어 갔다. 그래서 HTML 에는 비워 두고,
+// 실제로 쓸 때 app.js 의 applyStaticText() 가 채운다 (화면 동작은 그대로)
+const RUNTIME_ONLY = k => /^(pw|ml|coach)/.test(k) || k === "error";
+
+// 검색엔진용 정보표(JSON-LD). 페이지에 실제로 보이는 사실만 넣는다.
+// 영업시간(openingHoursSpecification)은 넣지 않았다: 계절별 시간·공휴일 다음 날 휴무처럼
+// 표에 담으면 틀리게 읽힐 수 있는 규칙이 많아서, 본문 문장에 맡긴다
+const jsonld = obj => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, "\\u003c")}</script>\n`;
+
 // index.html 을 바탕으로 한 페이지를 만든다: 언어, 기본 주소(/), 머리말, 화면 글자 번역, 미리 채운 내용
-function page({ lang, id, title, description, fill }) {
+function page({ lang, id, title, description, fill, extraHead = "", place = false }) {
   let html = template
     .replace(/<html lang="[^"]*">/, `<html lang="${HTML_LANG[lang]}">`)
     // /en/gyeongbokgung/ 에서도 style.css·places/… 같은 상대 주소가 사이트 맨 위를 기준으로 열리게
     .replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="/">')
-    .replace(/<title>[\s\S]*?(?=<!-- 글꼴)/, head({ lang, id, title, description }))
+    .replace(/<title>[\s\S]*?(?=<!-- 글꼴)/, head({ lang, id, title, description }) + extraHead)
     // 한국어 페이지만 프리텐다드를 불러온다 (다른 언어는 기기 글꼴)
     .replace("<!--ko-font-->", lang === "ko" ? `<link rel="stylesheet" data-ko-font href="${KO_FONT}">` : "")
     .replace('<script src="ui-text.js"></script>',
       `<script>window.FVG_PAGE = ${JSON.stringify(id ? { lang, place: id } : { lang })};</script>\n<script src="ui-text.js"></script>`);
+  // 장소 페이지에는 첫 화면(장소 고르기) 덩어리를 통째로 뺀다.
+  // 숨겨 둔 채로 남아 있으면 h1 이 2개("Should I go here today?" + 장소 이름)가 되고, 첫 화면 글이 장소 본문처럼 읽힌다.
+  // 장소 페이지에서 "← 다른 장소"는 첫 화면 주소로 새로 이동하므로, 이 덩어리를 쓰는 코드(showPicker)는 장소 페이지에서 돌지 않는다
+  if (place) {
+    const start = html.indexOf("<!-- 장소 고르기 화면 -->"), end = html.indexOf("<!-- 장소 화면 -->");
+    if (start < 0 || end < start) throw new Error("index.html 에서 첫 화면 덩어리의 시작·끝 표시를 찾지 못했어요.");
+    html = html.slice(0, start) + html.slice(end);
+  }
+  // 언어 메뉴를 미리 채운다 (app.js applyStaticText 와 같은 모양). 예전엔 빈 칸이라
+  // 자바스크립트를 안 돌리는 크롤러는 다른 언어 링크를 못 봤고, 버튼이 나중에 생기며 머리 줄 높이가 8px 바뀌었다
+  const cur = LANGS.find(l => l.id === lang) ?? LANGS[0];
+  html = html.replaceAll('<details class="langs" data-langs></details>',
+    `<details class="langs" data-langs><summary aria-label="Language: ${esc(cur.label)}">${esc(cur.label)}</summary><nav aria-label="Language">${
+      LANGS.map(l => `<a href="/${l.id}/${id ? id + "/" : ""}" hreflang="${l.id}"${l.id === lang ? ' aria-current="true"' : ""}>${esc(l.label)}</a>`).join("")}</nav></details>`);
+  // 장소 페이지의 "← 다른 장소" 링크도 처음부터 보이게 (그 언어 첫 화면으로)
+  if (place) html = html.replace('<a class="back" id="back" href="./" hidden', `<a class="back" id="back" href="/${lang}/"`);
   // 화면 글자(data-i18n)를 그 언어로 미리 바꿔 둔다 (검색엔진이 영어 버튼 글자를 읽지 않게)
   html = html
     .replace(/(data-i18n="([\w.]+)"[^>]*>)[^<]*</g, (m, open, key) => {
       const [k, i] = key.split(".");
+      if (RUNTIME_ONLY(k)) return `${open}<`;
       const v = i === undefined ? tr(lang, k) : tr(lang, k)?.[Number(i)];
       return typeof v === "string" ? `${open}${esc(v)}<` : m;
     })
-    .replace(/(data-i18n-html="(\w+)">)[\s\S]*?(<\/p>)/g, (m, open, k, close) => open + tr(lang, k) + close)
+    .replace(/(data-i18n-html="(\w+)">)[\s\S]*?(<\/p>)/g, (m, open, k, close) => open + (RUNTIME_ONLY(k) ? "" : tr(lang, k)) + close)
     .replace(/<[^>]*data-i18n-(ph|aria)="(\w+)"[^>]*>/g, tag => tag
       .replace(/placeholder="[^"]*"(?=[^>]*data-i18n-ph="(\w+)")/, (m, k) => `placeholder="${esc(tr(lang, k))}"`)
       .replace(/aria-label="[^"]*"(?=[^>]*data-i18n-aria="(\w+)")/, (m, k) => `aria-label="${esc(tr(lang, k))}"`));
@@ -113,8 +141,14 @@ for (const lang of LANG_IDS) {
   await mkdir(join(ROOT, lang), { recursive: true });
   await writeFile(join(ROOT, lang, "index.html"), page({
     lang, title: homeTitle, description: UI[lang].homeDesc ?? tr(lang, "sub"),
+    extraHead: jsonld({
+      "@context": "https://schema.org", "@type": "WebSite", "@id": `${SITE}/#website`,
+      name: tr(lang, "appName"), url: url(lang), inLanguage: HTML_LANG[lang]
+    }),
     fill: {
       '<div class="wrap" id="picker" hidden>|<div class="wrap" id="picker">': "",
+      // 첫 화면에서는 숨은 장소 화면의 빈 제목 칸이 h1 로 남지 않게 (첫 화면의 h1 은 큰 제목 하나)
+      '<h1 id="p-name"></h1>|<p id="p-name"></p>': "",
       '<div id="sections"></div>|<div id="sections">$</div>': sections
     }
   }));
@@ -150,10 +184,77 @@ for (const lang of LANG_IDS) {
     if (foreign) Object.assign(fill, {
       '<small id="kr-title"></small>|<small id="kr-title">$</small>': esc(tr(lang, "krTitle")),
       '<b id="kr-name" lang="ko"></b>|<b id="kr-name" lang="ko">$</b>': esc(place.name),
-      '<span id="kr-addr" lang="ko"></span>|<span id="kr-addr" lang="ko">$</span>': esc(place.address)
+      '<span id="kr-addr" lang="ko"></span>|<span id="kr-addr" lang="ko">$</span>': esc(place.address),
+      // 택시 칩·번역 안내 줄도 미리 보이게 (나중에 나타나면 아래 메모 목록이 밀린다)
+      '<button type="button" class="wx kr-open" id="kr-open" hidden>|<button type="button" class="wx kr-open" id="kr-open">': "",
+      '<b id="kr-open-label"></b>|<b id="kr-open-label">$</b>': esc(tr(lang, "krOpen")),
+      '<p class="ai-note" id="ai-note" hidden></p>|<p class="ai-note" id="ai-note">$</p>': esc(tr(lang, t?.memos ? "aiNote" : "notTranslated"))
+    });
+
+    // ----- 머리 부분을 미리 채운다 (2026-11-22 SEO 점검: 화면 밀림 CLS 0.53) -----
+    // 예전엔 지역·소개 줄과 대표 사진을 app.js 가 나중에 넣어서, 사진이 나타나는 순간 아래 "꼭 기억할 것" 목록이 통째로 밀렸다.
+    // app.js 는 같은 값을 다시 적을 뿐이라 화면은 그대로다
+    const UIl = UI[lang];
+    const cats = (place.categories ?? []).map(c => UIl.cats?.[c] ?? c);
+    const credit = c => Object.entries(UIl.credits ?? {}).reduce((s, [ko, v]) => s.replaceAll(ko, v), c);
+    const intro = t?.intro ?? place.intro ?? "";
+    Object.assign(fill, {
+      '<p class="p-kicker" id="p-kicker"></p>|<p class="p-kicker" id="p-kicker">$</p>': esc([t?.region ?? place.region, ...cats].filter(Boolean).join(" · ")),
+      '<p class="p-intro" id="p-intro"></p>|<p class="p-intro" id="p-intro"$</p>': intro ? `>${esc(intro)}` : " hidden>"
+    });
+    const roman = places.find(p => p.id === id)?.i18n?.en?.name;
+    if (lang === "ja" && roman) fill['<p class="p-roman" id="p-roman" hidden></p>|<p class="p-roman" id="p-roman">$</p>'] = esc(roman);
+    if (place.reservation) fill['<span class="v-book" id="v-book" hidden></span>|<span class="v-book" id="v-book">$</span>'] = esc(`📅 ${UIl.vBook?.[place.reservation] ?? UI.en.vBook[place.reservation]}`);
+    let extraHead = "";
+    const photo = place.cover ? `places/${encodeURIComponent(id)}/${place.cover.file}` : "";
+    if (place.cover) {
+      const bg = `background-image:url(&quot;/${encodeURI(photo)}&quot;)${place.cover.position ? `;background-position:${esc(place.cover.position)}` : ""}`;
+      Object.assign(fill, {
+        '<figure class="p-photo" id="hero" hidden>|<figure class="p-photo" id="hero">': "",
+        '<div class="p-photo-img" id="hero-img" role="img"></div>|<div class="p-photo-img" id="hero-img" role="img" $></div>': `aria-label="${esc(tr(lang, "photoOf", name))}" style="${bg}"`,
+        '<a class="hero-credit" id="hero-credit" target="_blank" rel="noopener" hidden></a>|<a class="hero-credit" id="hero-credit" target="_blank" rel="noopener" $</a>':
+          `href="${esc(place.cover.link)}">${esc(tr(lang, "photoCredit", credit(place.cover.credit), credit(place.cover.license)))}`
+      });
+      // 대표 사진은 CSS 배경이라 브라우저가 늦게 발견한다 → 머리말에서 가장 먼저 받으라고 알려 준다 (LCP)
+      extraHead += `<link rel="preload" as="image" href="/${encodeURI(photo)}" fetchpriority="high">\n`;
+    } else {
+      // 사진 없는 장소: 머리를 포스터로 (app.js renderPlaceHeader 와 같은 모양)
+      const main = place.categories?.[0] ?? "landmark";
+      fill['<div id="place" hidden>|<div id="place" class="no-photo" style="--poster-ink: var(--cat-$-ink, var(--mast-accent))">'] = main;
+      delete fill['<div id="place" hidden>|<div id="place">'];
+      if (cats.length) fill['<p class="p-cats" id="p-cats" hidden></p>|<p class="p-cats" id="p-cats">$</p>'] = esc(cats.join(" · "));
+    }
+
+    // 검색엔진용 정보표: 이 페이지(WebPage) → 다루는 관광지(TouristAttraction) + 위치 경로(홈 → 장소)
+    const pageUrl = url(lang, id);
+    extraHead += jsonld({
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebPage", "@id": `${pageUrl}#page`, url: pageUrl, name: title, description,
+          inLanguage: HTML_LANG[lang], ...(place.updated ? { dateModified: place.updated } : {}),
+          isPartOf: { "@type": "WebSite", "@id": `${SITE}/#website`, name: tr(lang, "appName"), url: `${SITE}/` },
+          about: { "@id": `${pageUrl}#place` }, breadcrumb: { "@id": `${pageUrl}#breadcrumb` }
+        },
+        {
+          "@type": "TouristAttraction", "@id": `${pageUrl}#place`, name,
+          ...(name !== place.name ? { alternateName: place.name } : {}),
+          ...(intro ? { description: intro } : {}),
+          address: { "@type": "PostalAddress", streetAddress: place.address, addressCountry: "KR" },
+          ...(place.lat && place.lon ? { geo: { "@type": "GeoCoordinates", latitude: place.lat, longitude: place.lon } } : {}),
+          ...(photo ? { image: `${SITE}/${encodeURI(photo)}` } : {})
+        },
+        {
+          "@type": "BreadcrumbList", "@id": `${pageUrl}#breadcrumb`,
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: tr(lang, "appName"), item: url(lang) },
+            { "@type": "ListItem", position: 2, name, item: pageUrl }
+          ]
+        }
+      ]
     });
     await mkdir(join(ROOT, lang, id), { recursive: true });
-    await writeFile(join(ROOT, lang, id, "index.html"), page({ lang, id, title, description, fill }));
+    await writeFile(join(ROOT, lang, id, "index.html"), page({ lang, id, title, description, fill, extraHead, place: true }));
     out.push({ lang, id, updated: place.updated });
   }
 }
