@@ -1,5 +1,12 @@
 # WORKLOG
 
+## 2026-12-04 · chrome-devtools MCP로 화면·콘솔 검수
+- 한 일: 격리 크롬(임시 프로필)으로 375px·1280px에서 홈(테마 필터·검색·Areas·Essentials·언어 메뉴), 경복궁 장소 페이지(With kids·Going anyway·택시 주소 창), ko 홈·ja 소개·zh 남이섬을 클릭·측정. 실제 사이트 경복궁도 읽기만 확인.
+- 고친 것: Essentials 카드 줄이 모바일에서 첫 카드가 화면 왼쪽 끝(0px)에 붙던 문제. `snap-x`+`px-4`인데 `scroll-padding`이 없어 브라우저가 16px 저절로 스크롤 → `scroll-px-4` 추가, Tailwind만 다시 만듦. 재검사: 첫 카드 16px(제목과 맞음), 데스크톱 3칸 그대로.
+- 결과물: `app.js`(카드 줄 클래스), `tailwind.css`. 커밋은 안 함. 스크린샷은 `claude-chrome-devtools-mcp/screenshots/fvk-*.png`.
+- 안 된 방법과 이유: 로컬 장소 페이지의 `/api/reports` 503 콘솔 오류는 로컬 `.env`에 Redis 연결이 없어서임(실제 사이트는 200, 콘솔 0건) → 고치지 않음. 상단 큐브·Klook·후원 링크는 클릭 통계·제휴 클릭이 실제로 쌓일 수 있어 누르지 않고 주소·코드만 확인.
+- 다음 할 일: 커밋·배포 후 실제 사이트에서 Essentials 줄 다시 확인. legacy-scan(app.js) 3건은 기존 코드의 선택 개선(dialog 여는 방식 2건, `[...arr].sort` → `toSorted`)이라 보류. 첫 방문 안내 창(이전 7번)은 여전히 디자인 판단 대기.
+
 ## 2026-11-22 · SEO 4번: 소개 페이지 + 출처 공식 누리집 링크
 - 한 일: /en·ko·zh·ja/about/ 소개 페이지(운영자: 이름·연락처 없이 "한국에 사는 한 사람의 독립 프로젝트" — 사용자 결정). 출처 기관 46곳의 공식 누리집을 직접 열어 확인해 링크 표(`source-links.js`)를 만들고, 메모 출처 줄·맨 아래 출처 목록에 링크. 메모 출처 300개 중 261개 연결.
 - 결과물: `scripts/about-text.mjs`, `source-links.js`, `scripts/build-pages.mjs`, `app.js`, `index.html`, `ui-text.js`(aboutLink), `style.css`, README.

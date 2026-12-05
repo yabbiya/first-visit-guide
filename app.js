@@ -289,7 +289,7 @@ function essentialsHTML() {
   }).join("");
   return `<h2 class="m-0 text-[22px] leading-tight font-extrabold tracking-[-0.025em]" id="ess-title">${esc(a.essTitle ?? "")}</h2>
     <p class="mt-1.5 mb-0 text-[13.5px] leading-relaxed text-muted">${esc(a.essSub ?? "")}</p>
-    <div class="-mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 pt-1 pb-3 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">${cards}</div>
+    <div class="-mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 scroll-px-4 pt-1 pb-3 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">${cards}</div>
     <p class="mt-2 mb-0 text-[11.5px] leading-normal text-muted">${esc(a.disclosure ?? "")}</p>`;
 }
 
